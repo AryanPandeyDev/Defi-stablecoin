@@ -1,66 +1,72 @@
-## Foundry
+# foundry-defi-stablecoin
 
-**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**
+Minimal overcollateralized stablecoin system built with Foundry.
 
-Foundry consists of:
+This repo contains:
+- A stablecoin token (`DecentralizedStableCoin`, `DSC`) that can only be minted/burned by the engine.
+- A core engine (`DSCEngine`) that manages collateral deposits, minting/burning, redemptions, and liquidations.
+- A small oracle safety library (`OracleLib`) that reverts on stale Chainlink prices (protocol “freezes” if data is stale).
 
-- **Forge**: Ethereum testing framework (like Truffle, Hardhat and DappTools).
-- **Cast**: Swiss army knife for interacting with EVM smart contracts, sending transactions and getting chain data.
-- **Anvil**: Local Ethereum node, akin to Ganache, Hardhat Network.
-- **Chisel**: Fast, utilitarian, and verbose solidity REPL.
+## Contracts
 
-## Documentation
+- `src/DecentralizedStableCoin.sol`: ERC20 + burnable; `onlyOwner` can `mint()` and `burn()` (owner should be `DSCEngine`).
+- `src/DSCEngine.sol`: collateral accounting + health factor enforcement + liquidations.
+- `src/libraries/OracleLib.sol`: Chainlink staleness checks used by `DSCEngine`.
 
-https://book.getfoundry.sh/
+## Quickstart
 
-## Usage
+Install dependencies (submodules) if needed:
 
-### Build
-
-```shell
-$ forge build
+```bash
+git submodule update --init --recursive
 ```
 
-### Test
+Build:
 
-```shell
-$ forge test
+```bash
+forge build
 ```
 
-### Format
+Run unit tests:
 
-```shell
-$ forge fmt
+```bash
+forge test --match-path test/unit/*
 ```
 
-### Gas Snapshots
+Run invariant/fuzz tests:
 
-```shell
-$ forge snapshot
+```bash
+forge test --match-path test/fuzz/* -vv
 ```
 
-### Anvil
+Format:
 
-```shell
-$ anvil
+```bash
+forge fmt
 ```
 
-### Deploy
+## Deploy
 
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
+The deployment flow is:
+- `script/DeployDSC.s.sol` constructs `DecentralizedStableCoin` and `DSCEngine` and transfers ownership of `DSC` to the engine.
+- `script/HelperConfig.s.sol` selects network config:
+  - Local/anvil: deploys mocks (ERC20 + MockV3Aggregator feeds).
+  - Sepolia: uses hardcoded token/feed addresses and reads `PRIVATE_KEY` from env.
+
+Example (local/anvil):
+
+```bash
+anvil
+forge script script/DeployDSC.s.sol:DeployDSC --rpc-url http://127.0.0.1:8545 --broadcast
 ```
 
-### Cast
+Example (Sepolia):
 
-```shell
-$ cast <subcommand>
+```bash
+export PRIVATE_KEY=...
+forge script script/DeployDSC.s.sol:DeployDSC --rpc-url $SEPOLIA_RPC_URL --broadcast
 ```
 
-### Help
+## Security
 
-```shell
-$ forge --help
-$ anvil --help
-$ cast --help
-```
+This code is for learning/experimentation and has not been audited. Do not use in production.
